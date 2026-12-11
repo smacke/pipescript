@@ -7,11 +7,55 @@ This guards against integration regressions like the IPython 9 cell-name
 off-by-one, where the extension loaded but ``|>`` silently degraded to a plain
 bitwise-or because the rewriter treated user cells as untraced.
 """
+
 from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import textwrap
 
 import pytest
 
 pytest.importorskip("IPython")
+
+
+def test_fast_traceback_points_at_failing_statement():
+    pytest.importorskip("IPython", minversion="8.0")
+    script = textwrap.dedent(
+        """
+        import re
+        import IPython.core.ultratb as ultratb
+        from IPython.core.interactiveshell import InteractiveShell
+
+        shell = InteractiveShell.instance()
+        shell.run_cell("%load_ext pipescript", store_history=True)
+        shell.run_cell(
+            "prefix = 0\\n\\ndef within_seed_offset(i, seed):\\n"
+            "    i += 10 ** 14\\n    size = len(seed)\\n    assert False\\n"
+            "    return i + size",
+            store_history=True,
+        )
+        ultratb.get_line_number_of_frame = lambda frame: ultratb.FAST_THRESHOLD + 1
+        result = shell.run_cell('within_seed_offset(1, "abc")', store_history=True)
+        assert isinstance(result.error_in_exec, AssertionError)
+        rendered = "\\n".join(shell.InteractiveTB.structured_traceback(
+            type(result.error_in_exec), result.error_in_exec,
+            result.error_in_exec.__traceback__,
+        ))
+        rendered = re.sub(r"\\x1b\\[[0-9;]*m", "", rendered)
+        assert re.search(r"---->\\s+6\\s+assert False", rendered), rendered
+        """
+    )
+    env = {key: value for key, value in os.environ.items() if key != "PYCCOLO_DEV_MODE"}
+    proc = subprocess.run(
+        [sys.executable, "-c", script],
+        capture_output=True,
+        text=True,
+        timeout=60,
+        env=env,
+    )
+    assert proc.returncode == 0, proc.stdout + proc.stderr
 
 
 def _fresh_shell():
