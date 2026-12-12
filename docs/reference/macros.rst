@@ -48,6 +48,36 @@ Side-effect and flow helpers
   a notebook's automatic rendering of the pipeline result. See
   :func:`pipescript.null`.
 
+``autoctx``
+  Wraps the remaining pipeline stages in a macro body. For example,
+  ``1 |> autoctx[foo] |> $ + 1 |> $ + 2`` is shorthand for
+  ``1 |> foo[$ + 1 |> $ + 2]``. The target is a single built-in or
+  user-defined macro name, not a call or dotted attribute.
+
+  With no target, ``autoctx`` (or ``autoctx[]``) uses ``context``: it enters
+  the piped context manager, runs all remaining stages on the entered value,
+  and exits even if a stage raises. Like ``context[...]``, it uses the manager
+  itself when ``__enter__`` returns ``None``.
+
+  .. code-block:: python
+
+     >>> from contextlib import nullcontext
+     >>> nullcontext(1) |> autoctx |> $ + 1 |> $ + 2
+     4
+
+  Scope ends at the enclosing bracket, statement, or expression boundary
+  (such as a comma or comparison); it does not cross parentheses. For example,
+  ``(1 |> autoctx[do] |> $ + 1) |> $ + 2`` yields ``3``, whereas without
+  parentheses the final addition is also inside ``do[...]`` and the result
+  is ``1``. Repeated markers nest, and markers inside a macro body stay inside
+  that body. With no remaining stages, the body is the identity ``$``; a
+  default context is still entered and exited.
+
+  The marker must be a whole stage following ``|>``, ``?>``, or ``.>``.
+  Tuple/dict unpacking and null-aware operators in the captured tail retain
+  their normal behavior. This is syntax sugar, not a separately callable
+  Python function.
+
 ``collapse``
   Extracts the single non-null value out of a tuple (as produced by ``fork`` with
   ``when`` branches); raises if there is not exactly one. See

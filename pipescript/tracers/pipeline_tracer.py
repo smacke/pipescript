@@ -26,6 +26,7 @@ from pyccolo.syntax_augmentation import (
 from pyccolo.trace_events import TraceEvent
 
 import pipescript.api.utils
+from pipescript.analysis.autoctx import AutoctxRewrite
 from pipescript.analysis.placeholders import (
     PlaceholderReplacer,
     SingletonArgCounterMixin,
@@ -260,6 +261,13 @@ class PipelineTracer(pyc.BaseTracer):
     allow_reentrant_events = True
     global_guards_enabled = False
     multiple_threads_allowed = True
+
+    autoctx_spec = pyc.AugmentationSpec(
+        aug_type=pyc.AugmentationType.custom,
+        token="autoctx",
+        replacement="",
+        custom=AutoctxRewrite(),
+    )
 
     # Leading-``|>`` thunks, as a custom (context-sensitive) augmentation so the
     # rewrite threads positions, applies on both the import and eval/exec paths,

@@ -92,6 +92,22 @@ def test_pipe_is_instrumented_via_load_ext():
         InteractiveShell.clear_instance()
 
 
+def test_autoctx_via_load_ext():
+    shell = _fresh_shell()
+    try:
+        _run(
+            shell,
+            "from contextlib import nullcontext\nfoo = macro[do[$$]]",
+        )
+        assert _run(shell, "1 |> autoctx[foo] |> $ + 1 |> $ + 2") == 1
+        assert _run(shell, "nullcontext(1) |> autoctx |> $ + 1 |> $ + 2") == 4
+        assert _run(shell, "nullcontext(2) |> autoctx[] |> $ + 1") == 3
+    finally:
+        from IPython.core.interactiveshell import InteractiveShell
+
+        InteractiveShell.clear_instance()
+
+
 def test_pipe_into_placeholder_expression():
     """``1 |> $ + 1`` -- piping into an expression rather than a callable.
 
