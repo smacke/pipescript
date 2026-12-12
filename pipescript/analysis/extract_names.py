@@ -35,6 +35,17 @@ class ExtractNames(ast.NodeVisitor):
         ):
             self.names.add(node.id)
 
+    def visit_BinOp(self, node: ast.BinOp) -> None:
+        if (
+            id(node)
+            in self.tracer.augmented_node_ids_by_spec[
+                self.tracer.pipeline_op_assign_spec
+            ]
+        ):
+            self.visit(node.left)
+        else:
+            self.generic_visit(node)
+
     def generic_visit_comprehension(
         self, node: ast.GeneratorExp | ast.DictComp | ast.ListComp | ast.SetComp
     ) -> None:

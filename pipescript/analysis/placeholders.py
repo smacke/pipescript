@@ -25,6 +25,20 @@ class FreeVarTransformer(ast.NodeTransformer):
     def __init__(self, freevars: set[str], frame: FrameType | None = None) -> None:
         self.freevars = freevars
 
+    def visit_BinOp(self, node: ast.BinOp) -> ast.BinOp:
+        from pipescript.tracers.pipeline_tracer import PipelineTracer
+
+        if (
+            id(node)
+            in pyc.BaseTracer.augmented_node_ids_by_spec[
+                PipelineTracer.pipeline_op_assign_spec
+            ]
+        ):
+            node.left = self.visit(node.left)
+        else:
+            self.generic_visit(node)
+        return node
+
     @fast.location_of_arg
     def visit_Name(self, node: ast.Name) -> ast.Name | ast.Call:
         if node.id not in self.freevars:

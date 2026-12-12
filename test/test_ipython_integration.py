@@ -124,3 +124,24 @@ def test_pipe_into_placeholder_expression():
         from IPython.core.interactiveshell import InteractiveShell
 
         InteractiveShell.clear_instance()
+
+
+def test_context_pipeline_assigns_undefined_name(tmp_path):
+    source = tmp_path / "lines.txt"
+    source.write_text("first\nsecond\n")
+    shell = _fresh_shell()
+    try:
+        assert "bar" not in shell.user_ns
+        assert (
+            _run(
+                shell,
+                f"open({str(source)!r}, 'r') |> "
+                "context[$.read().strip().splitlines() |>> bar |> null]",
+            )
+            is None
+        )
+        assert shell.user_ns["bar"] == ["first", "second"]
+    finally:
+        from IPython.core.interactiveshell import InteractiveShell
+
+        InteractiveShell.clear_instance()

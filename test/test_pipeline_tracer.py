@@ -72,6 +72,25 @@ def test_pipeline_assignment():
     ) == [1, 2, 3, 2, 3, 4]
 
 
+@pytest.mark.parametrize(
+    ("stage", "expected"),
+    [("null", None), ("assigned_in_context + $", ["first", "second"] * 2)],
+)
+def test_pipeline_assignment_inside_context(stage, expected):
+    env = pyc.exec("from contextlib import nullcontext")
+    assert "assigned_in_context" not in env
+    assert (
+        pyc.eval(
+            "nullcontext('first\\nsecond\\n') |> "
+            f"context[$.strip().splitlines() |>> assigned_in_context |> {stage}]",
+            global_env=env,
+            local_env=env,
+        )
+        == expected
+    )
+    assert env["assigned_in_context"] == ["first", "second"]
+
+
 def test_pipeline_methods():
     assert pyc.eval("(1, 2, 3) |> list |> $.index(2)") == 1
 
