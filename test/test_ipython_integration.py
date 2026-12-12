@@ -50,6 +50,7 @@ def test_fast_traceback_points_at_failing_statement():
     env = {key: value for key, value in os.environ.items() if key != "PYCCOLO_DEV_MODE"}
     proc = subprocess.run(
         [sys.executable, "-c", script],
+        check=False,
         capture_output=True,
         text=True,
         timeout=60,

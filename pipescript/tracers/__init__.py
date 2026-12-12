@@ -4,4 +4,4 @@ from .macro_tracer import MacroTracer
 from .optional_chaining_tracer import OptionalChainingTracer
 from .pipeline_tracer import PipelineTracer
 
-__all__ = ["PipelineTracer", "MacroTracer", "OptionalChainingTracer"]
+__all__ = ["MacroTracer", "OptionalChainingTracer", "PipelineTracer"]

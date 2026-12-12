@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """End-to-end re-execution test through a real IPython shell.
 
 Re-running the same brace-block cell exercises the extension's full
@@ -60,6 +59,7 @@ def test_block_with_nested_pipeline_survives_reexecution():
     pytest.importorskip("IPython")
     proc = subprocess.run(
         [sys.executable, "-c", _PROBE],
+        check=False,
         capture_output=True,
         text=True,
     )

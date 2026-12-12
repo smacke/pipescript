@@ -3,7 +3,7 @@ from __future__ import annotations
 import ast
 from typing import TYPE_CHECKING
 
-import pyccolo.fast as fast
+from pyccolo import fast
 
 if TYPE_CHECKING:
     from pipescript.tracers.pipeline_tracer import PipelineTracer

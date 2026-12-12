@@ -20,6 +20,7 @@ branch composes (``map[pred] .> all``). Writing ``map[pred] |> all`` instead
 from __future__ import annotations
 
 import ast
+import logging
 import re
 from types import TracebackType
 from typing import Any
@@ -61,6 +62,9 @@ def add_note(exc: BaseException, note: str) -> None:
         try:
             exc._pyc_notes = notes  # type: ignore[attr-defined]
         except Exception:
+            logging.getLogger(__name__).debug(
+                "Cannot attach exception notes", exc_info=True
+            )
             return
     if note in notes:
         return
@@ -70,7 +74,9 @@ def add_note(exc: BaseException, note: str) -> None:
         try:
             native_add(note)
         except Exception:
-            pass
+            logging.getLogger(__name__).debug(
+                "Cannot add native exception note", exc_info=True
+            )
 
 
 def _operator_token(node: ast.AST | None) -> str | None:
@@ -85,7 +91,9 @@ def _operator_token(node: ast.AST | None) -> str | None:
             if getattr(aug, "aug_type", None) == pyc.AugmentationType.binop:
                 return aug.token
     except Exception:
-        pass
+        logging.getLogger(__name__).debug(
+            "Cannot recover pipeline operator", exc_info=True
+        )
     return None
 
 
@@ -96,6 +104,7 @@ def _stage_source(node: ast.AST | None) -> str | None:
     try:
         src = ast.unparse(node.right)
     except Exception:
+        logging.getLogger(__name__).debug("Cannot recover stage source", exc_info=True)
         return None
     # Statement-block markers (``map[__pyc_block__(5)]``) read better as braces.
     src = re.sub(r"\[__pyc_block__\(\d+\)\]", "{ ... }", src)
@@ -109,7 +118,7 @@ def _enclosing_fork(node: ast.AST | None) -> str | None:
         return None
     try:
         import pyccolo as pyc
-    except Exception:
+    except ImportError:
         return None
     cur: ast.AST | None = node
     for _ in range(8):
@@ -207,7 +216,7 @@ def annotate_pipescript_exception(
         return  # the apply-site wrapper already produced a precise note
     try:
         from pipescript.patches.traceback_patch import frame_to_node_mapping
-    except Exception:
+    except ImportError:
         return
 
     node: ast.AST | None = None

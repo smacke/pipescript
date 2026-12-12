@@ -24,6 +24,7 @@ cannot lower soundly.
 
 from __future__ import annotations
 
+import logging
 import re
 import tokenize
 from bisect import bisect_left, bisect_right
@@ -225,6 +226,9 @@ def _blank_strings(code: str) -> str | None:
                     if chars[k] != "\n":
                         chars[k] = " "
     except Exception:
+        logging.getLogger(__name__).debug(
+            "Cannot tokenize completion source", exc_info=True
+        )
         return None
     return "".join(chars)
 

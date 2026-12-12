@@ -115,7 +115,7 @@ def _parallel_with_otherwise(
                     _run_branch, func, obj, extra, "parallel", i, len(funcs)
                 )
             )
-    results = list(fut.result() for fut in futures)
+    results = [fut.result() for fut in futures]
     if all(res is pipeline_null for res in results):
         results.append(
             _run_branch(funcs[-1], obj, extra, "parallel", len(funcs) - 1, len(funcs))

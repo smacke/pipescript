@@ -8,7 +8,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Callable
 
 import pipescript.api
-from pipescript.api import *  # noqa: F403
+from pipescript.api import *
 from pipescript.extension import (  # noqa: F401
     PIPESCRIPT_TRACERS,
     clear_tracer_stacks,
@@ -26,7 +26,7 @@ from pipescript.tracers.optional_chaining_tracer import (  # noqa: F401
 )
 from pipescript.tracers.pipeline_tracer import PipelineTracer  # noqa: F401
 
-from . import _version  # noqa: E402
+from . import _version
 
 __version__ = _version.get_versions()["version"]
 

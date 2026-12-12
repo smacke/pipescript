@@ -1,4 +1,3 @@
-# -*- coding: utf-8 -*-
 """Pytest configuration for the pipescript test suite.
 
 Several tests activate pyccolo tracers (``with PipelineTracer:`` etc.). When a

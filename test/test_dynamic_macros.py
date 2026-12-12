@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 import textwrap
-from typing import Any, Generator
+from collections.abc import Generator
+from typing import Any
 from unittest.mock import patch
 
 import pyccolo as pyc
@@ -17,15 +18,13 @@ from pipescript.tracers.pipeline_tracer import PipelineTracer
 def all_tracers() -> Generator[None, None, None]:
     MacroTracer.dynamic_macros.clear()
     MacroTracer.dynamic_method_macros.clear()
-    with PipelineTracer:
-        with MacroTracer:
-            with OptionalChainingTracer:
-                for (
-                    macro_name,
-                    macro_def,
-                ) in MacroTracer.builtin_dynamic_macro_definitions.items():
-                    refresh_dynamic_macros(pyc.exec(f"{macro_name} = {macro_def}"))
-                yield
+    with PipelineTracer, MacroTracer, OptionalChainingTracer:
+        for (
+            macro_name,
+            macro_def,
+        ) in MacroTracer.builtin_dynamic_macro_definitions.items():
+            refresh_dynamic_macros(pyc.exec(f"{macro_name} = {macro_def}"))
+        yield
 
 
 def refresh_dynamic_macros(env: dict[str, Any]) -> None:

@@ -55,7 +55,7 @@ else:
     def _dynamic_lookup(name: str) -> Any:
         frame = _resolve_enclosing_frame(name)
         if frame is None:
-            raise NameError("Undefined name '%s'" % name)
+            raise NameError(f"Undefined name '{name}'")
         return frame.f_locals[name]
 
     def _dynamic_store(name: str, value: Any) -> Any:
@@ -65,7 +65,7 @@ else:
         used as an expression."""
         frame = _resolve_enclosing_frame(name)
         if frame is None:
-            raise NameError("Undefined name '%s'" % name)
+            raise NameError(f"Undefined name '{name}'")
         pyc.set_frame_local(frame, name, value)
         return value
 
@@ -87,7 +87,7 @@ def collapse(results: tuple[T | None, ...]) -> T:
         filtered_results.append(result)
     if len(filtered_results) != 1:
         raise ValueError(
-            "Expected exactly one non-None result, got %d" % len(filtered_results)
+            f"Expected exactly one non-None result, got {len(filtered_results)}"
         )
     else:
         return filtered_results[0]

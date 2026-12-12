@@ -20,10 +20,10 @@ author = "Stephen Macke"
 # The full version, including alpha/beta/rc tags, and the short X.Y version.
 try:
     from pipescript import __version__ as release
-except Exception:
+except ImportError:
     try:
         from pipescript.version import version as release
-    except Exception:
+    except ImportError:
         release = ""
 version = ".".join(release.split(".")[:2])
 

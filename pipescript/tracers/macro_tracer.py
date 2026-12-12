@@ -6,12 +6,14 @@ from __future__ import annotations
 
 import ast
 import builtins
+import logging
 import re
 import textwrap
+from collections.abc import Generator
 from contextlib import contextmanager
 from functools import reduce
 from types import FrameType
-from typing import Any, Callable, Generator, cast
+from typing import Any, Callable, ClassVar, cast
 
 import pyccolo as pyc
 from pyccolo import fast
@@ -148,7 +150,7 @@ def _block_marker_sentinel(_n: int) -> None:
     does for an ordinary ``map[int]``-style slice. (Base pyccolo substitutes
     lazily and never evaluated the marker, which is why this only bit ipyflow.)
     """
-    return None
+    return
 
 
 # Register the sentinel as a builtin so the marker call resolves anywhere the
@@ -461,7 +463,7 @@ class MacroTracer(pyc.BaseTracer):
     multiple_threads_allowed = True
 
     # macros ending in 'f' allow us to write stuff like reduce[+]([1, 2, 3])
-    static_macros = {
+    static_macros: ClassVar[dict[str, Callable[..., Any] | None]] = {
         context.__name__: context,
         do.__name__: do,
         expect.__name__: expect,
@@ -493,17 +495,17 @@ class MacroTracer(pyc.BaseTracer):
         write.__name__: write,
     }
 
-    dynamic_macros: dict[str, DynamicMacro] = {}
+    dynamic_macros: ClassVar[dict[str, DynamicMacro]] = {}
 
-    dynamic_method_macros: dict[str, DynamicMacro] = {}
+    dynamic_method_macros: ClassVar[dict[str, DynamicMacro]] = {}
 
     #: Namespace-block macros: ``name`` -> builder. ``name{ a = ...; b = ... }``
     #: runs the block, harvests its top-level assignments into a dict, and returns
     #: ``builder(that_dict)``. Registered via :func:`register_namespace_macro`
     #: (e.g. pyccolo's autodiff example wires ``params`` to its ``Param`` builder).
-    namespace_block_macros: dict[str, Callable[[dict], Any]] = {}
+    namespace_block_macros: ClassVar[dict[str, Callable[[dict], Any]]] = {}
 
-    builtin_dynamic_macro_definitions: dict[str, str] = {
+    builtin_dynamic_macro_definitions: ClassVar[dict[str, str]] = {
         "foreach": "method[$$ |> map[do[$$]] |> list]",
     }
 
@@ -637,9 +639,8 @@ class MacroTracer(pyc.BaseTracer):
             with fast.location_of(node.slice):
                 macro_body = fast.Tuple(elts=[node.value.value, node.slice])
         else:
-            raise ValueError(
-                "Impossible node type for dynamic macro substitution: %s"
-                % type(node.value)
+            raise TypeError(
+                f"Impossible node type for dynamic macro substitution: {type(node.value)}"
             )
         expanded_macro_expr = macro_instance.expand(macro_body)
         if isinstance(expanded_macro_expr, ast.expr):
@@ -659,16 +660,19 @@ class MacroTracer(pyc.BaseTracer):
             try:
                 evaluated_lambda = callable_func()
             except Exception as e:
+                logging.getLogger(__name__).debug(
+                    "Deferring dynamic macro error", exc_info=True
+                )
                 exc = e
 
                 def raises_error():
                     raise exc
 
                 return lambda: __hide_pyccolo_frame__ and raises_error()
-            ret = lambda: __hide_pyccolo_frame__ and evaluated_lambda  # noqa: E731
+            ret = lambda: __hide_pyccolo_frame__ and evaluated_lambda
         else:
             evaluated_lambda = expanded_macro_expr
-            ret = lambda: __hide_pyccolo_frame__ and evaluated_lambda  # noqa: E731
+            ret = lambda: __hide_pyccolo_frame__ and evaluated_lambda
         return self._lambda_cache_store(node, frame, evt, ret)
 
     @pyc.before_subscript_load(when=is_static_macro, reentrant=True)
@@ -1060,7 +1064,7 @@ class MacroTracer(pyc.BaseTracer):
     #: Tracked so macro sub-lambdas compiled *inside* a block (e.g. ``fork``
     #: branches) can alias the same source -- their line numbers already index
     #: the block -- giving a traceback that points at the exact failing stage.
-    _block_linecache_files: set[str] = set()
+    _block_linecache_files: ClassVar[set[str]] = set()
 
     @classmethod
     def _register_block_linecache(
@@ -1129,7 +1133,9 @@ class MacroTracer(pyc.BaseTracer):
         try:
             block_fn.__code__ = block_fn.__code__.replace(co_name=f"{func}{{...}}")
         except Exception:
-            pass
+            logging.getLogger(__name__).debug(
+                "Cannot rename block function", exc_info=True
+            )
         # expose the compiled function so the macro wrapper can reference it
         gname = f"__pyc_block_fn_{id(block_fn)}__"
         frame.f_globals[gname] = block_fn
@@ -1157,7 +1163,9 @@ class MacroTracer(pyc.BaseTracer):
         try:
             block_fn.__code__ = block_fn.__code__.replace(co_name=f"{func}{{...}}")
         except Exception:
-            pass
+            logging.getLogger(__name__).debug(
+                "Cannot rename namespace block", exc_info=True
+            )
         self._alias_block_linecache(frame, block_fn)
         try:
             namespace = block_fn()  # runs the block; returns {name: value, ...}
@@ -1185,16 +1193,16 @@ class MacroTracer(pyc.BaseTracer):
             # the point the statement runs (so e.g. random init is fresh per run).
             # Not memoized in lambda_cache for that reason.
             value = self._handle_namespace_block(node, frame, func, block_id)
-            return lambda: __hide_pyccolo_frame__ and value  # noqa: E731
+            return lambda: __hide_pyccolo_frame__ and value
         if block_id is not None:
             callable_expr = self._handle_block_macro(node, frame, func, block_id)
             evaluated_lambda = pyc.eval(callable_expr, frame.f_globals, frame.f_locals)
             self._alias_block_linecache(frame, evaluated_lambda)
-            ret = lambda: __hide_pyccolo_frame__ and evaluated_lambda  # noqa: E731
+            ret = lambda: __hide_pyccolo_frame__ and evaluated_lambda
             return self._lambda_cache_store(node, frame, evt, ret)
         if func in ("macro", "method"):
             macro = DynamicMacro.create(node.slice, self, is_method=func == "method")
-            ret = lambda: __hide_pyccolo_frame__ and macro  # noqa: E731
+            ret = lambda: __hide_pyccolo_frame__ and macro
             return self._lambda_cache_store(node, frame, evt, ret)
         elif func in (fork.__name__, parallel.__name__) and isinstance(
             node.slice, ast.Tuple
@@ -1236,8 +1244,7 @@ class MacroTracer(pyc.BaseTracer):
                 tuple_elts: list[ast.expr] = []
                 if has_otherwise:
                     tuple_elts.append(fast.Constant(value=True))
-                for lam in callables:
-                    tuple_elts.append(lam)
+                tuple_elts.extend(callables)
                 ast_lambda.body = fast.Call(
                     func=fast.Name(id=func, ctx=load),
                     args=[fast.Tuple(tuple_elts, ctx=load)]
@@ -1258,5 +1265,5 @@ class MacroTracer(pyc.BaseTracer):
             callable_expr = self._handle_macro_impl(node.slice, frame, func)
         evaluated_lambda = pyc.eval(callable_expr, frame.f_globals, frame.f_locals)
         self._alias_block_linecache(frame, evaluated_lambda)
-        ret = lambda: __hide_pyccolo_frame__ and evaluated_lambda  # noqa: E731
+        ret = lambda: __hide_pyccolo_frame__ and evaluated_lambda
         return self._lambda_cache_store(node, frame, evt, ret)

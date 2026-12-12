@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import textwrap
-from typing import Generator
+from collections.abc import Generator
 from unittest.mock import patch
 
 import pyccolo as pyc
@@ -16,10 +16,8 @@ from pipescript.tracers.pipeline_tracer import PipelineTracer
 
 @pytest.fixture(autouse=True)
 def all_tracers() -> Generator[None, None, None]:
-    with PipelineTracer:
-        with MacroTracer:
-            with OptionalChainingTracer:
-                yield
+    with PipelineTracer, MacroTracer, OptionalChainingTracer:
+        yield
 
 
 def test_simple_pipeline():

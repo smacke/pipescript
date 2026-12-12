@@ -13,7 +13,7 @@ Skipped unless numpy and pycograd are available.
 
 from __future__ import annotations
 
-from typing import Generator
+from collections.abc import Generator
 
 import pytest
 
@@ -21,9 +21,9 @@ np = pytest.importorskip("numpy")
 pycograd = pytest.importorskip("pycograd")
 models = pytest.importorskip("pycograd.examples.models")
 
-import pyccolo as pyc  # noqa: E402
+import pyccolo as pyc
 
-from pipescript.tracers.pipeline_tracer import PipelineTracer  # noqa: E402
+from pipescript.tracers.pipeline_tracer import PipelineTracer
 
 Var = pycograd.Var
 AutodiffTracer = pycograd.AutodiffTracer
@@ -39,9 +39,8 @@ def _autodiff_hook(func: object, value: object) -> object:
 def autodiff_pipes() -> Generator[None, None, None]:
     PipelineTracer.application_hooks.append(_autodiff_hook)
     try:
-        with AutodiffTracer.instance():
-            with PipelineTracer:
-                yield
+        with AutodiffTracer.instance(), PipelineTracer:
+            yield
     finally:
         PipelineTracer.application_hooks.remove(_autodiff_hook)
 
@@ -73,7 +72,7 @@ def test_pipe_chain_matches_finite_difference(autodiff_pipes: None) -> None:
         return out.value, ns["x"].grad
 
     arr = np.array([0.5, -1.0, 2.0])
-    val, grad = f(arr)
+    _val, grad = f(arr)
     h = 1e-6
     fd = np.array(
         [
@@ -127,11 +126,8 @@ def test_params_brace_surface_builds_param_pytree() -> None:
         "}"
     )
     try:
-        with BraceBlockTracer:
-            with PipelineTracer:
-                with MacroTracer:
-                    with OptionalChainingTracer:
-                        model = pyc.eval(src, ns, ns)
+        with BraceBlockTracer, PipelineTracer, MacroTracer, OptionalChainingTracer:
+            model = pyc.eval(src, ns, ns)
     finally:
         MacroTracer.static_macros.pop("params", None)
         MacroTracer.namespace_block_macros.pop("params", None)
@@ -202,18 +198,23 @@ def test_with_weights_pipe_forward_trains_and_infers_clean() -> None:
     g.update({k: setup[k] for k in added})
     weights = pycograd.params(w=0.1 * rng.standard_normal((3, 2)), b=np.zeros(2))
     try:
-        with BraceBlockTracer, PipelineTracer, MacroTracer, OptionalChainingTracer:
-            with weights:  # inject proxies w, b into module globals
-                model = pyc.eval("$ |> $ @ w + b |> softmax", g, g)
-                preds = model(X)  # inference: arrays in, ndarray out, no tape
-                g["model"] = model
-                obj = pyc.eval("lambda: model(X) |> cross_entropy($, Y)", g, g)
-                first = last = None
-                for _ in range(40):
-                    value, grads = weights.grad(obj)
-                    first = float(value) if first is None else first
-                    last = float(value)
-                    weights.step(grads, 0.5)
+        with (
+            BraceBlockTracer
+        ), (
+            PipelineTracer
+        ), (
+            MacroTracer
+        ), OptionalChainingTracer, weights:  # inject proxies w, b into module globals
+            model = pyc.eval("$ |> $ @ w + b |> softmax", g, g)
+            preds = model(X)  # inference: arrays in, ndarray out, no tape
+            g["model"] = model
+            obj = pyc.eval("lambda: model(X) |> cross_entropy($, Y)", g, g)
+            first = last = None
+            for _ in range(40):
+                value, grads = weights.grad(obj)
+                first = float(value) if first is None else first
+                last = float(value)
+                weights.step(grads, 0.5)
         assert type(preds) is np.ndarray and np.allclose(preds.sum(1), 1.0)
         assert last < first and last < 0.1  # the same definition trained the weights
         assert "w" not in g and "b" not in g  # proxies cleaned up on exit
@@ -301,31 +302,36 @@ def test_highway_network_via_fork() -> None:
     )
     built: list[str] = []
     try:
-        with BraceBlockTracer, PipelineTracer, MacroTracer, OptionalChainingTracer:
-            with weights:  # inject Wh, bh, Wt, bt proxies
-                g["transform"] = pyc.eval("$ |> $ @ Wh + bh |> relu", g, g)
-                g["gate"] = pyc.eval("$ |> $ @ Wt + bt |> sigmoid", g, g)
-                g["highway"] = pyc.eval(
-                    "$ |> fork[$, transform, gate] "
-                    "*|> ($x, $h, $t) *|> $h * $t + $x * (1 - $t)",
-                    g,
-                    g,
-                )
-                built = ["transform", "gate", "highway"]
-                # the fork-built layer matches the numpy reference (architecture ok)
-                y = g["highway"](X)
-                ref = _highway_ref(*(weights[k].value for k in weights), X)
-                assert type(y) is np.ndarray and np.allclose(y, ref)
-                # ...and it trains: fit Y by MSE over the ambient weights
-                mse = pyc.eval(
-                    "lambda: highway(X) |> f{ ($ - Y) * ($ - Y) } |> np.mean", g, g
-                )
-                first = last = None
-                for _ in range(150):
-                    value, grads = weights.grad(mse)
-                    first = float(value) if first is None else first
-                    last = float(value)
-                    weights.step(grads, 0.3)
+        with (
+            BraceBlockTracer
+        ), (
+            PipelineTracer
+        ), (
+            MacroTracer
+        ), OptionalChainingTracer, weights:  # inject Wh, bh, Wt, bt proxies
+            g["transform"] = pyc.eval("$ |> $ @ Wh + bh |> relu", g, g)
+            g["gate"] = pyc.eval("$ |> $ @ Wt + bt |> sigmoid", g, g)
+            g["highway"] = pyc.eval(
+                "$ |> fork[$, transform, gate] "
+                "*|> ($x, $h, $t) *|> $h * $t + $x * (1 - $t)",
+                g,
+                g,
+            )
+            built = ["transform", "gate", "highway"]
+            # the fork-built layer matches the numpy reference (architecture ok)
+            y = g["highway"](X)
+            ref = _highway_ref(*(weights[k].value for k in weights), X)
+            assert type(y) is np.ndarray and np.allclose(y, ref)
+            # ...and it trains: fit Y by MSE over the ambient weights
+            mse = pyc.eval(
+                "lambda: highway(X) |> f{ ($ - Y) * ($ - Y) } |> np.mean", g, g
+            )
+            first = last = None
+            for _ in range(150):
+                value, grads = weights.grad(mse)
+                first = float(value) if first is None else first
+                last = float(value)
+                weights.step(grads, 0.3)
         assert last < 0.5 * first  # learned a meaningful fit
     finally:
         PipelineTracer.application_hooks.remove(_autodiff_hook)

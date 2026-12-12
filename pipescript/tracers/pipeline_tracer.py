@@ -10,9 +10,11 @@ import builtins
 import copy
 import functools
 import linecache
+import logging
 import tokenize
+from collections.abc import Sequence
 from types import FrameType
-from typing import Any, Callable, Sequence, cast
+from typing import Any, Callable, ClassVar, cast
 
 import pyccolo as pyc
 from pyccolo.stmt_mapper import StatementMapper
@@ -76,20 +78,15 @@ def parent_is_fork_macro(node_or_id: ast.expr | int) -> bool:
     parent = pyc.BaseTracer.containing_ast_by_id.get(node_id)
     while isinstance(parent, (ast.Lambda, ast.Tuple)):
         parent = pyc.BaseTracer.containing_ast_by_id.get(id(parent))
-    if (
+    return (
         isinstance(parent, ast.Subscript)
         and isinstance(parent.value, ast.Name)
         and parent.value.id in (fork.__name__, parallel.__name__)
-    ):
-        return True
-    elif (
+    ) or (
         isinstance(parent, ast.Call)
         and isinstance(parent.func, ast.Name)
         and parent.func.id in (fork.__name__, parallel.__name__)
-    ):
-        return True
-    else:
-        return False
+    )
 
 
 def node_is_function_power_op(node: ast.AST | None) -> bool:
@@ -133,7 +130,7 @@ def partial_call_currier(func: Callable[..., Any]) -> Callable[..., Any]:
     return make_curried_caller
 
 
-_skip_binop_args_lambda = lambda: None  # noqa: E731
+_skip_binop_args_lambda = lambda: None
 
 
 class _PlaceholderToDollar(ast.NodeTransformer):
@@ -424,6 +421,9 @@ class PipelineTracer(pyc.BaseTracer):
         try:
             return _resugar_pipe_lambda(lam)
         except Exception:
+            logging.getLogger(__name__).debug(
+                "Cannot recover pipeline source", exc_info=True
+            )
             return None
 
     def _register_pipe_source(self, fn: object, source: str | None) -> None:
@@ -450,7 +450,7 @@ class PipelineTracer(pyc.BaseTracer):
     # it; these hooks are the supported way to participate. For example, an
     # autodiff tracer can swap ``np.exp`` for a differentiable version when the
     # value flowing in carries a gradient tape.
-    application_hooks: list[Callable[[Any, Any], Any]] = []
+    application_hooks: ClassVar[list[Callable[[Any, Any], Any]]] = []
 
     def _resolve_piped(self, func: Any, value: Any) -> Any:
         """Run ``func`` through the application hooks for the given piped value."""
@@ -789,7 +789,7 @@ class PipelineTracer(pyc.BaseTracer):
 
     placeholder_replacer = PlaceholderReplacer(arg_placeholder_spec)
 
-    extra_builtins = [
+    extra_builtins: ClassVar[list[Callable[..., Any]]] = [
         _dynamic_lookup,
         _dynamic_store,
         collapse,
@@ -1144,9 +1144,7 @@ class PipelineTracer(pyc.BaseTracer):
         elif self.pipeline_op_assign_spec in this_node_augmentations:
             rhs: ast.Name = node.right  # type: ignore
             if not isinstance(rhs, ast.Name):
-                raise ValueError(
-                    "unable to assign to RHS of type %s" % type(node.right)
-                )
+                raise ValueError(f"unable to assign to RHS of type {type(node.right)}")
             # eagerly assign it so that we don't get a name error
             frame.f_globals[rhs.id] = None
 

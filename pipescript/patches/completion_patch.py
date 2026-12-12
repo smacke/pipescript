@@ -132,7 +132,6 @@ def unpatch_kernel_completer() -> None:
     global do_complete_patch_cls
     global get_completion_context_patch_cls
     global orig_do_complete
-    global orig_get_completion_context
 
     assert do_complete_patch_cls is not None
     assert orig_do_complete is not None

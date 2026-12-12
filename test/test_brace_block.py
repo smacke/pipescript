@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import ast
-from typing import Any, Generator
+import logging
+from collections.abc import Generator
+from typing import Any
 
 import pyccolo as pyc
 import pytest
@@ -19,16 +21,13 @@ def all_tracers() -> Generator[None, None, None]:
     MacroTracer.dynamic_method_macros.clear()
     # BraceBlockTracer must be outermost so brace extraction happens before the
     # `$` -> `_` placeholder pass.
-    with BraceBlockTracer:
-        with PipelineTracer:
-            with MacroTracer:
-                with OptionalChainingTracer:
-                    for (
-                        name,
-                        mdef,
-                    ) in MacroTracer.builtin_dynamic_macro_definitions.items():
-                        _refresh(pyc.exec(f"{name} = {mdef}"))
-                    yield
+    with BraceBlockTracer, PipelineTracer, MacroTracer, OptionalChainingTracer:
+        for (
+            name,
+            mdef,
+        ) in MacroTracer.builtin_dynamic_macro_definitions.items():
+            _refresh(pyc.exec(f"{name} = {mdef}"))
+        yield
 
 
 def _refresh(env: dict[str, Any]) -> None:
@@ -499,6 +498,9 @@ def test_block_state_is_thread_local_under_concurrent_transform():
             other = "range(9).foreach{\n    w = $\n    sink.append(w * 2)\n}"
             pyc.transform(other, tracers=_analysis_tracers())
         except BaseException as exc:  # pragma: no cover - surfaced via assert
+            logging.getLogger(__name__).debug(
+                "Background analysis failed", exc_info=True
+            )
             errors.append(exc)
 
     t = threading.Thread(target=_lint)

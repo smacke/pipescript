@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import functools
+import logging
 import os
 import re
 import sys
@@ -113,7 +114,9 @@ def make_patched_showtraceback(orig_showtraceback):
                 resugar_block_markers(tb)
                 annotate_pipescript_exception(etype, evalue, tb)
             except Exception:
-                pass
+                logging.getLogger(__name__).debug(
+                    "Cannot annotate traceback", exc_info=True
+                )
         orig_showtraceback(self, *args, **kwargs)
         # On <3.11 IPython won't render exception notes, so surface the
         # pipescript ones ourselves (3.11+ shows native __notes__ already).

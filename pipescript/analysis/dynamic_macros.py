@@ -167,8 +167,8 @@ class TemplateDynamicMacro(DynamicMacro):
             expanded_args = args.elts
         if len(ordered_arg_names) != len(expanded_args):
             raise ValueError(
-                "Wrong number of arguments to macro: expected %d but got %d"
-                % (len(ordered_arg_names), len(expanded_args))
+                f"Wrong number of arguments to macro: expected {len(ordered_arg_names)} "
+                f"but got {len(expanded_args)}"
             )
         substitutor = DynamicMacroArgSubstitutor(
             arg_node_id_to_placeholder_name,

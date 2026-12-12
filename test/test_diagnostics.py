@@ -13,7 +13,7 @@ import sys
 import textwrap
 import traceback
 import types
-from typing import Generator
+from collections.abc import Generator
 
 import pyccolo as pyc
 import pytest
@@ -33,11 +33,8 @@ from pipescript.tracers.pipeline_tracer import PipelineTracer
 def all_tracers() -> Generator[None, None, None]:
     MacroTracer.dynamic_macros.clear()
     MacroTracer.dynamic_method_macros.clear()
-    with BraceBlockTracer:
-        with PipelineTracer:
-            with MacroTracer:
-                with OptionalChainingTracer:
-                    yield
+    with BraceBlockTracer, PipelineTracer, MacroTracer, OptionalChainingTracer:
+        yield
 
 
 def _notes(exc: BaseException) -> str:
@@ -233,6 +230,7 @@ def test_ipython_traceback_pinpoints_failing_stage():
     env = {k: v for k, v in os.environ.items() if k != "PYCCOLO_DEV_MODE"}
     proc = subprocess.run(
         [sys.executable, "-c", _TB_PROBE],
+        check=False,
         capture_output=True,
         text=True,
         timeout=120,

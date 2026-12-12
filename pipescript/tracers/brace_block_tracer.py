@@ -32,8 +32,8 @@ from __future__ import annotations
 
 import ast
 import threading
-from collections.abc import MutableMapping
-from typing import Callable, Iterator, TypeVar
+from collections.abc import Iterator, MutableMapping
+from typing import Callable, TypeVar
 
 import pyccolo as pyc
 from pyccolo.syntax_augmentation import (
@@ -67,7 +67,7 @@ class _ThreadLocalDict(MutableMapping[_K, _V]):
     def __init__(self) -> None:
         self._local = threading.local()
 
-    def _store(self) -> "dict[_K, _V]":
+    def _store(self) -> dict[_K, _V]:
         store = getattr(self._local, "store", None)
         if store is None:
             store = self._local.store = {}
@@ -105,7 +105,7 @@ class _BraceRewrite(pyc.CustomRewrite):
         names = BraceBlockTracer._macro_names()
         if not names or "{" not in code:
             return code, []
-        name_predicate = lambda nm: nm in names  # noqa: E731
+        name_predicate = lambda nm: nm in names
         edits: list[tuple[int, int, int]] = []
         bracket_offsets: list[int] = []
         # ``delta`` maps an offset in the *current* (partially-rewritten) ``code``
@@ -122,7 +122,7 @@ class _BraceRewrite(pyc.CustomRewrite):
                 break
             starts = _line_starts(code)
 
-            def _abs(pos: tuple[int, int]) -> int:
+            def _abs(pos: tuple[int, int], starts=starts) -> int:
                 return offset_of(starts, pos[0], pos[1])
 
             name_start = _abs(match.name_start)

@@ -3,12 +3,13 @@ from __future__ import annotations
 import ast
 import builtins
 import itertools
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from types import FrameType
-from typing import Generator, Sequence, cast
+from typing import cast
 
 import pyccolo as pyc
-import pyccolo.fast as fast
+from pyccolo import fast
 
 from pipescript.analysis.extract_names import ExtractNames
 
