@@ -1,6 +1,11 @@
 History
 =======
 
+0.0.28 (2026-12-12)
+-------------------
+* IPython traceback rendering bugfix;
+* Add autoctx macro;
+
 0.0.27 (2026-07-11)
 -------------------
 * Type-aware completions: statically desugar pipelines before handing them to jedi, so ``xs |> "\n".join($) |> $.`` completes against the real result type without having to run the prefix first;
